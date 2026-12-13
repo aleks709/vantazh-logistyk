@@ -5,29 +5,42 @@
 та контроль цілісності реалізовані в базі даних: множинні SQL-функції, 9 тригерів, обмеження CHECK і EXCLUDE,
 ролі з мінімальними правами.
 
-## Запуск на macOS (подвійним кліком у Finder)
-| Файл | Що робить |
+## Розгортання
+1. Встановіть **Python 3.10+** з [python.org](https://www.python.org/downloads/) (у Windows позначте «Add Python to PATH»).
+2. Встановіть **PostgreSQL 14+**: на macOS — [Postgres.app](https://postgresapp.com/) (порт 5433), у Windows — інсталятор
+   [EnterpriseDB](https://www.postgresql.org/download/windows/) (порт 5432, запам’ятайте пароль користувача `postgres`), у Linux — пакети `postgresql` і `postgresql-contrib`.
+3. Завантажте код: **Code → Download ZIP** на цій сторінці й розпакуйте, або `git clone https://github.com/aleks709/vantazh-logistyk`.
+4. Відкрийте термінал у папці проєкту й встановіть бібліотеки:
+   ```bash
+   pip install -r requirements.txt
+   ```
+5. Створіть базу даних і тестові дані:
+   ```bash
+   python setup_db.py --reset
+   ```
+   Скрипт створить файл `config.env` з випадковими паролями ролей БД, застосує міграції `migrations/V001…V009` і заповнить демо-дані.
+   Якщо PostgreSQL слухає порт 5432 (Windows, Linux), впишіть у `config.env` `PGPORT=5432`, `PGSUPERUSER=postgres`,
+   `PGPASSWORD=<ваш пароль>` і повторіть команду.
+6. Запустіть сайт і відкрийте http://127.0.0.1:5050:
+   ```bash
+   python app.py
+   ```
+7. Увійдіть (пароль `demo123`): `dispatcher@freight.ua`, `admin@freight.ua`, `client@freight.ua`.
+8. Автотести: `python -m pytest -v tests` (45 тестів).
+
+На macOS кроки 4–8 можна виконати подвійним кліком у Finder:
+`1_setup_db.command` (база), `2_run_site.command` (сайт), `3_benchmark.command` (перевірка алгоритму),
+`4_run_tests.command` (автотести), `5_migrate_db.command` (нові міграції без втрати даних).
+
+### Що може піти не так
+| Повідомлення | Що робити |
 |---|---|
-| `1_setup_db.command` | створює базу `freight_transport` з нуля і заповнює тестовими даними |
-| `2_run_site.command` | запускає сайт і відкриває http://127.0.0.1:5050 |
-| `3_benchmark.command` | практична перевірка алгоритму (швидкодія і якість вибору) |
-| `4_run_tests.command` | 45 автоматичних тестів БД і сайту |
-| `5_migrate_db.command` | застосувати нові міграції без втрати даних |
-
-Потрібні PostgreSQL 14+ (за замовчуванням `localhost:5433`, як у Postgres.app) і Python 3.10+.
-Параметри підключення і випадкові паролі ролей БД зберігаються у `config.env`, який створюється при першому запуску.
-
-Демо-входи (пароль `demo123`): `dispatcher@freight.ua`, `admin@freight.ua`, `client@freight.ua`.
-
-## Запуск на Windows і Linux (з терміналу)
-```bash
-pip install -r requirements.txt
-python setup_db.py --reset     # створити базу freight_transport і заповнити тестовими даними
-python app.py                  # сайт: http://127.0.0.1:5050
-python -m pytest -v tests      # автотести
-```
-Після першого запуску з’явиться файл `config.env`. Якщо PostgreSQL слухає стандартний порт, вкажіть у ньому
-`PGPORT=5432`, `PGSUPERUSER=postgres` і `PGPASSWORD=<пароль користувача postgres>`, а потім повторіть `python setup_db.py --reset`.
+| `connection refused` / `could not connect` | PostgreSQL не запущено або інший порт: у `config.env` вкажіть `PGPORT=5432` (Windows, Linux) чи `5433` (Postgres.app) |
+| `password authentication failed` | у `config.env` вкажіть `PGSUPERUSER=postgres` і `PGPASSWORD=<пароль, заданий під час встановлення>` |
+| `extension "btree_gist" is not available` | встановіть `postgresql-contrib` (Linux); у Postgres.app і EnterpriseDB він уже є |
+| `ModuleNotFoundError: flask` / `psycopg2` | повторіть `pip install -r requirements.txt` тим самим `python`, яким запускаєте сайт |
+| `Address already in use` (порт 5050) | сайт уже запущено: закрийте попереднє вікно або змініть `APP_PORT` у `config.env` |
+| «Форма застаріла» після перезапуску | оновіть сторінку: CSRF-токен прив’язаний до сесії |
 
 ## Окремі сторінки
 - **Завантаженість** (`/fleet/schedule`, для диспетчера й адміністратора) — діаграма Ганта на 3, 7 або 14 днів: рейс кожної машини,
