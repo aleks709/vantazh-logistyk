@@ -1,0 +1,74 @@
+{% extends "base.html" %}{% from "macros.html" import status, plate, sel, cargo_tags, pager with context %}
+{% block title %}Заявки{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Заявки</h1><p>{{ total }} {{ 'заявка' if total % 10 == 1 and total % 100 != 11 else 'заявки' if total % 10 in (2,3,4) and total % 100 not in (12,13,14) else 'заявок' }}{% if request.args.q %} за запитом «{{ request.args.q }}»{% endif %}</p></div>
+  <div class="row">
+    <div class="view-switch" role="tablist">
+      <a href="{{ url_with(view='board', page=None) }}" class="{{ 'on' if view == 'board' }}">Дошка</a>
+      <a href="{{ url_with(view='list') }}" class="{{ 'on' if view == 'list' }}">Список</a>
+    </div>
+    <a class="btn" href="{{ url_for('request_new') }}">Нова заявка</a>
+  </div>
+</div>
+
+<form class="panel filters" method="get" style="margin-bottom:18px" data-autosubmit>
+  <input type="hidden" name="view" value="{{ view }}">
+  <div style="grid-column: span 2"><label for="f-q">Пошук</label><input id="f-q" name="q" value="{{ request.args.q or '' }}" placeholder="Номер, клієнт, адреса, вантаж, водій"></div>
+  {% if view == 'list' %}<div><label for="f-status">Статус</label>{{ sel('status', statuses, request.args.status, key='code') }}</div>{% endif %}
+  {% if is_staff() %}<div><label for="f-client">Клієнт</label>{{ sel('client', clients, request.args.client, label='company') }}</div>{% endif %}
+  <div><label for="f-origin">Звідки</label>{{ sel('origin', cities, request.args.origin) }}</div>
+  <div><label for="f-dest">Куди</label>{{ sel('dest', cities, request.args.dest) }}</div>
+  <div><label for="f-cargo_type">Тип вантажу</label>{{ sel('cargo_type', cargo_types, request.args.cargo_type) }}</div>
+  <div><label for="f-special">Особливі умови</label><select id="f-special" name="special"><option value="">Будь-які</option>
+    {% for k, n in [('temp','Температурний режим'),('adr','Небезпечний (ADR)'),('equipment','Потрібне обладнання')] %}<option value="{{ k }}" {{ 'selected' if request.args.special == k }}>{{ n }}</option>{% endfor %}</select></div>
+  <div><label for="f-df">Подача з</label><input id="f-df" type="date" name="date_from" value="{{ request.args.date_from or '' }}"></div>
+  <div><label for="f-dt">по</label><input id="f-dt" type="date" name="date_to" value="{{ request.args.date_to or '' }}"></div>
+  {% if view == 'list' %}<div><label for="f-sort">Порядок</label><select id="f-sort" name="sort">
+    {% for k, n in [('-pickup','Подача: пізніші'),('pickup','Подача: раніші'),('created','Нещодавно створені'),('weight','Найважчі')] %}<option value="{{ k }}" {{ 'selected' if request.args.sort == k }}>{{ n }}</option>{% endfor %}</select></div>{% endif %}
+  <div class="row"><button class="btn">Знайти</button><a class="btn ghost" href="{{ url_for('requests_list', view=view) }}">Скинути</a></div>
+</form>
+
+{% if view == 'board' %}
+<div class="board">
+  {% for c in columns %}
+  <section class="lane" aria-label="{{ c.status.name }}">
+    <div class="lane-head">{{ status(c.status.code, c.status.name) }}<span class="n">{{ c.count }}</span></div>
+    <div class="lane-body">
+      {% for r in c.rows %}
+      <a class="card" href="{{ url_for('request_detail', rid=r.id) }}">
+        <div class="top"><span>{{ r.request_number }}</span><span>{{ r.pickup_at|dshort }}</span></div>
+        <div class="route">{{ r.origin_city }} → {{ r.dest_city }}</div>
+        <div class="meta">{{ r.client_company or r.client_name }}</div>
+        <div class="meta">{{ r.cargo_summary|truncate(48) }}, {{ r.total_weight_kg|num }} кг</div>
+        <div class="foot">{% if r.plate_number %}{{ plate(r.plate_number) }}{% endif %}{{ cargo_tags(r) }}
+          {% if r.status_code in ('NEW','WAITING') and r.pickup_at < now %}<span class="tag bad">подача минула</span>{% endif %}</div>
+      </a>
+      {% else %}<p class="small faint" style="padding:6px">Порожньо</p>{% endfor %}
+      {% if c.count > c.rows|length %}<a class="more" href="{{ url_with(view='list', status=c.status.code) }}">Ще {{ c.count - c.rows|length }} у списку</a>{% endif %}
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<section class="panel">
+  <div class="table-wrap"><table>
+    <thead><tr><th>Заявка</th>{% if is_staff() %}<th>Клієнт</th>{% endif %}<th>Маршрут</th><th>Подача / строк</th><th>Вантаж</th><th class="r">Вага, кг</th><th>Транспорт</th><th>Стан</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr>
+      <td><a href="{{ url_for('request_detail', rid=r.id) }}"><b>{{ r.request_number }}</b></a></td>
+      {% if is_staff() %}<td>{{ r.client_company or '—' }}<div class="small muted">{{ r.client_name|short_name }}</div></td>{% endif %}
+      <td>{{ r.origin_city }} → {{ r.dest_city }}<div class="small muted">{{ r.distance_km|num }} км</div></td>
+      <td class="num">{{ r.pickup_at|dshort }}<div class="small muted">до {{ r.deliver_by|dshort }}</div></td>
+      <td>{{ r.cargo_summary|truncate(40) }} {{ cargo_tags(r) }}</td>
+      <td class="r">{{ r.total_weight_kg|num }}</td>
+      <td>{% if r.plate_number %}{{ plate(r.plate_number) }}<div class="small muted">{{ r.driver_name|short_name }}</div>{% else %}<span class="faint">—</span>{% endif %}</td>
+      <td>{{ status(r.status_code, r.status_name) }}</td>
+    </tr>
+    {% else %}<tr><td colspan="8"><div class="empty">Нічого не знайдено. Змініть умови пошуку або <a href="{{ url_for('requests_list', view='list') }}">скиньте фільтри</a>.</div></td></tr>{% endfor %}
+    </tbody></table></div>
+  {{ pager(pg) }}
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% from "macros.html" import plate, status, pager, csrf, icon with context %}
+{% block title %}{{ d.full_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="person"><span class="ava lg">{{ d.full_name|initials }}</span><div><h1 style="font-size:22px">{{ d.full_name }}</h1>
+    <p style="margin:4px 0 0">{{ d.phone }}. {{ {'free':'Вільний','busy':'У рейсі','absent':'Відсутній','inactive':'Не працює'}[d.state] }}{% if d.busy_now_with %}: {{ d.busy_now_with }}{% elif d.absent_today %}: {{ d.absent_today|lower }}{% endif %}</p></div></div>
+  <a class="btn ghost" href="{{ url_for('driver_form', did=d.id) }}">{{ icon('edit') }}Редагувати</a>
+</div>
+<div class="cols" style="margin-bottom:18px">
+  <section class="panel"><div class="panel-head"><h2>Кваліфікація</h2></div><div class="panel-pad kv">
+    <div>Категорії</div><div class="cats">{% for c in (d.categories or '').split(', ') if c %}<span>{{ c }}</span>{% endfor %}</div>
+    <div>Посвідчення</div><div>{{ d.license_number }}, дійсне до {{ d.license_valid_until|dt }}</div>
+    <div>ADR-свідоцтво</div><div>{{ ('до ' ~ d.adr_certificate_until|dt) if d.adr_certificate_until else 'немає' }}</div>
+    <div>Стаж</div><div>{{ d.experience_years }} р., у компанії з {{ d.hired_at|dt }}</div>
+    <div>Виконано рейсів</div><div>{{ d.trips_done }}</div>
+  </div></section>
+  <section class="panel"><div class="panel-head"><h2>Відпустки, лікарняні</h2></div>
+    <div class="table-wrap"><table><tbody>{% for a in absences %}<tr><td>{{ a.date_from|dt }} – {{ a.date_to|dt }}</td><td>{{ a.reason }}</td></tr>
+    {% else %}<tr><td class="muted">Немає</td></tr>{% endfor %}</tbody></table></div>
+    <form method="post" action="{{ url_for('driver_absence', did=d.id) }}" class="panel-pad fields" style="border-top:1px solid var(--line)">{{ csrf() }}
+      <div><label>З</label><input type="date" name="date_from" required></div><div><label>По</label><input type="date" name="date_to" required></div>
+      <div><label>Причина</label><input name="reason" required placeholder="Відпустка"></div><div><label>&nbsp;</label><button class="btn ghost">Додати</button></div></form>
+  </section>
+</div>
+<section class="panel"><div class="panel-head"><h2>Рейси</h2><span class="muted small">{{ pg.total }}</span></div>
+  <div class="table-wrap"><table><thead><tr><th>Заявка</th><th>Маршрут</th><th>Вікно рейсу</th><th>ТЗ</th><th>Стан</th></tr></thead>
+  <tbody>{% for t in trips %}<tr class="{{ '' if t.is_active else 'dim' }}"><td><a href="{{ url_for('request_detail', rid=t.rid) }}">{{ t.request_number }}</a></td>
+    <td>{{ t.origin_city }} → {{ t.dest_city }}</td><td>{{ t.planned_start|dshort }} – {{ t.planned_end|dshort }}</td><td>{{ plate(t.plate_number) }}</td>
+    <td>{% if t.is_active %}{{ status(t.status_code, t.status_name) }}{% else %}<span class="faint">скасоване</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="5"><div class="empty">Рейсів ще не було</div></td></tr>{% endfor %}</tbody></table></div>
+  {{ pager(pg) }}</section>
+{% endblock %}

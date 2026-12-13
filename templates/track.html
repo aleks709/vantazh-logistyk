@@ -1,0 +1,60 @@
+{% from "macros.html" import plate %}<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#0B57B8">
+<title>Вантаж {{ t.request_number }} · ВантажЛогістик</title>
+<link rel="icon" href="{{ url_for('static', filename='icon-192.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+</head>
+<body class="track">
+<header class="track-head">
+  <div class="track-wrap">
+    <div class="brand-name" style="color:#fff">ВантажЛогістик</div>
+    <h1>{{ {'NEW':'Заявку прийнято','WAITING':'Готуємо транспорт','ASSIGNED':'Транспорт призначено','IN_TRANSIT':'Вантаж у дорозі','DONE':'Вантаж доставлено','CANCELLED':'Перевезення скасовано'}[t.status_code] }}</h1>
+    <p>Відправлення {{ t.request_number }}: {{ t.origin_city }} → {{ t.dest_city }}</p>
+  </div>
+</header>
+<main class="track-wrap stack" style="margin-top:-36px">
+  <section class="panel">
+    <div class="trip">
+      <div class="pt"><b>{{ t.origin_city }}</b><span>завантаження {{ t.pickup_at|dshort }}</span></div>
+      <div class="road"></div>
+      <div class="mid"><b>{{ t.distance_km|num }} км</b>{% if t.status_code == 'IN_TRANSIT' %}залишилось близько {{ (t.distance_km * (100 - t.progress_pct) / 100)|num }} км{% endif %}</div>
+      <div class="road"></div>
+      <div class="pt end"><b>{{ t.dest_city }}</b><span>{{ t.dest_address }}</span></div>
+    </div>
+    {% if t.status_code != 'CANCELLED' %}
+    <div class="track-progress" role="progressbar" aria-valuenow="{{ t.progress_pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Пройдено шляху">
+      <div class="tlane"><span class="done" style="width:{{ t.progress_pct }}%"></span>
+        <span class="truck" style="left:{{ t.progress_pct }}%"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h11v10H2z"/><path d="M13 9h5l3 4v3h-8"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg></span></div>
+    </div>
+    {% endif %}
+    <div class="timeline-h">
+      <div>Подача під завантаження<b>{{ t.pickup_at|dt }}</b></div>
+      <div>{% if t.actual_end %}Доставлено<b>{{ t.actual_end|dt }}</b>{% elif t.eta %}Орієнтовне прибуття<b>{{ t.eta|dt }}</b>{% else %}Орієнтовне прибуття<b class="faint">після призначення</b>{% endif %}</div>
+      <div>Строк доставки<b>{{ t.deliver_by|dt }}</b></div>
+      <div>Вантаж<b>{{ t.total_weight_kg|num }} кг, {{ t.cargo_items }} {{ 'позиція' if t.cargo_items == 1 else 'позиції' if t.cargo_items < 5 else 'позицій' }}</b></div>
+    </div>
+  </section>
+  <div class="cols">
+    <section class="panel">
+      <div class="panel-head"><h2>Транспорт</h2></div>
+      <div class="panel-pad">
+        {% if t.plate_number %}
+          <div class="row" style="gap:14px">{{ plate(t.plate_number, 'lg') }}<span class="muted">водій {{ t.driver_first_name }}</span></div>
+          {% if t.needs_temp and t.temp_low_c is not none %}<p class="small muted" style="margin:12px 0 0">Температурний режим у кузові: від {{ t.temp_low_c|num(0) }} до {{ t.temp_high_c|num(0) }} °C</p>{% endif %}
+        {% else %}<p class="muted" style="margin:0">Транспорт ще не призначено. Сторінка оновиться, щойно диспетчер призначить машину.</p>{% endif %}
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Етапи</h2></div>
+      <ul class="log">{% for e in events %}
+        <li><span class="st st-{{ e.status_code }}">{{ e.status_name }}</span> <span class="small muted">{{ e.changed_at|dt }}</span></li>{% endfor %}</ul>
+    </section>
+  </div>
+  <p class="small faint" style="text-align:center">Дані оновлено {{ now.strftime('%d.%m.%Y о %H:%M') }}. Оновіть сторінку, щоб побачити зміни.</p>
+</main>
+</body>
+</html>

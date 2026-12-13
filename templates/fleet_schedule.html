@@ -1,0 +1,84 @@
+{% extends "base.html" %}{% from "macros.html" import plate, sel with context %}
+{% block title %}Завантаженість автопарку{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Завантаженість автопарку</h1>
+    <p>Рейси кожної машини з {{ start|dshort }} по {{ last_day|dshort }}: подача на завантаження і рейс з вантажем</p></div>
+  <form class="row g-controls" method="get" data-autosubmit>
+    <input type="hidden" name="start" value="{{ start.isoformat() }}"><input type="hidden" name="days" value="{{ days }}">
+    <div class="seg" role="group" aria-label="Період">{% for d in (3, 7, 14) %}
+      <a class="{{ 'on' if d == days }}" href="{{ url_for('fleet_schedule', start=start.isoformat(), days=d, body=request.args.body) }}">{{ d }} дн</a>{% endfor %}</div>
+    <label class="sr-only" for="f-body">Тип кузова</label>{{ sel('body', bodies, request.args.body, empty='Усі кузови') }}
+    <div class="row" style="gap:4px">
+      <a class="btn ghost sm" href="{{ url_for('fleet_schedule', start=prev_start.isoformat(), days=days, body=request.args.body) }}" aria-label="Попередній період">←</a>
+      <a class="btn ghost sm" href="{{ url_for('fleet_schedule', days=days, body=request.args.body) }}">Сьогодні</a>
+      <a class="btn ghost sm" href="{{ url_for('fleet_schedule', start=next_start.isoformat(), days=days, body=request.args.body) }}" aria-label="Наступний період">→</a>
+    </div>
+  </form>
+</div>
+
+<div class="kpis">
+  <div class="panel kpi"><span class="muted small">Використання парку</span>
+    <div class="v">{{ summary.util|num(1) if summary.util is not none else '—' }}%</div>
+    <div class="d">{{ summary.busy_h|num }} год у рейсах</div></div>
+  <div class="panel kpi"><span class="muted small">Рейсів у періоді</span>
+    <div class="v">{{ summary.trips }}</div><div class="d">разом із тими, що почались раніше</div></div>
+  <div class="panel kpi"><span class="muted small">Без жодного рейсу</span>
+    <div class="v">{{ summary.idle }} з {{ summary.active }}</div><div class="d">машин на ходу простоюють</div></div>
+  <div class="panel kpi"><span class="muted small">Найзавантаженіша</span>
+    {% if summary.top and summary.top.trips %}<div class="v" style="font-size:20px;margin:8px 0 6px">{{ plate(summary.top.plate_number) }}</div>
+    <div class="d">{{ summary.top.utilization_pct|num(1) }}% часу в рейсах</div>{% else %}<div class="v">—</div>{% endif %}</div>
+</div>
+
+<section class="panel">
+  <div class="panel-head g-head">
+    <h2>Діаграма Ганта</h2>
+    <ul class="g-legend" aria-label="Умовні позначення">
+      <li><i class="sw ASSIGNED"></i>Призначено</li>
+      <li><i class="sw IN_TRANSIT"></i>В дорозі</li>
+      <li><i class="sw DONE"></i>Виконано</li>
+      <li><i class="sw approach"></i>Подача, порожній пробіг</li>
+      <li><i class="sw late"></i>Із запізненням</li>
+    </ul>
+  </div>
+  <div class="gantt" style="--days: {{ days }}">
+    <div class="g-inner days-{{ days }}">
+    {% for body, vs in groups.items() %}
+      <div class="g-row g-group">
+        <div class="g-label"><b>{{ body }}</b><span class="faint small">{{ vs|length }}</span></div>
+        <div class="g-days">{% for d in day_list %}<span class="{{ 'today' if d.today }} {{ 'we' if d.wd in ('сб','нд') }}"><b>{{ d.d.day }}</b> {{ d.wd }}</span>{% endfor %}</div>
+      </div>
+      {% for v in vs %}
+      <div class="g-row">
+        <div class="g-label">
+          <a href="{{ url_for('vehicle_detail', vid=v.id) }}">{{ plate(v.plate_number, off=v.status != 'active') }}</a>
+          <div class="g-meta">
+            <span class="small muted">{{ v.type_name }}</span>
+            {% if v.status == 'active' %}
+            <span class="g-util" title="{{ v.busy_hours|num(1) }} год з {{ v.available_hours|num }}{% if v.longest_free_h %}; найдовше вільне вікно {{ v.longest_free_h|num }} год, з {{ v.longest_free_from|dshort }}{% endif %}">
+              <span class="meter {{ 'warn' if v.utilization_pct < 10 }}"><span style="width:{{ [v.utilization_pct or 0, 100]|min }}%"></span></span>
+              <span class="small">{{ v.utilization_pct|num(0) }}%</span></span>
+            {% endif %}
+          </div>
+        </div>
+        <div class="g-track{{ ' off' if v.status != 'active' }}">
+          {% if v.status != 'active' %}<span class="g-off-label">На технічному обслуговуванні</span>{% endif %}
+          {% for b in by_vehicle[v.id] %}
+          <a class="g-bar {{ b.status_code }}{{ ' late' if b.is_late }}{{ ' cut-l' if b.cut_left }}{{ ' cut-r' if b.cut_right }}"
+             href="{{ url_for('request_detail', rid=b.request_id) }}"
+             style="--l: {{ '%.3f'|format(b.left_pct) }}%; --w: {{ '%.3f'|format(b.width_pct) }}%; --ap: {{ '%.1f'|format(b.approach_pct or 0) }}%"
+             title="{{ b.request_number }}: {{ b.origin_city }} → {{ b.dest_city }}&#10;{{ b.status_name }}{{ ', із запізненням' if b.is_late }}&#10;{{ b.span_start|dshort }} – {{ b.span_end|dshort }}&#10;Водій {{ b.driver_name|short_name }}&#10;Подача {{ b.approach_km|num }} км">
+            <span class="g-txt"><b>{{ b.origin_city }} → {{ b.dest_city }}</b> {{ b.request_number[-5:] }}</span></a>
+          {% endfor %}
+          {% if now_pct is not none %}<span class="g-now" style="--l: {{ '%.3f'|format(now_pct) }}%" aria-hidden="true"></span>{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty">Немає машин за цим фільтром</div>
+    {% endfor %}
+    </div>
+  </div>
+  <p class="small faint g-foot">Відсоток біля машини — частка часу періоду, коли вона в рейсі, разом з подачею. Наведіть на смугу, щоб побачити деталі; клік відкриває заявку.</p>
+</section>
+{% endblock %}

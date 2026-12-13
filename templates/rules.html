@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% from "macros.html" import csrf with context %}
+{% block title %}Правила підбору{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Правила підбору транспорту</h1>
+  <p>Правила виконує база даних (fn_evaluate_rules). Тут їх можна вмикати й налаштовувати нормативи — без зміни коду.</p></div></div>
+{% set admin = g.user.role == 'admin' %}
+<form method="post" class="stack">{{ csrf() }}
+<div class="cols">
+  <section class="panel"><div class="panel-head"><h2>Правила</h2><span class="muted small">{{ rules|selectattr('is_enabled')|list|length }} з {{ rules|length }} увімкнено</span></div>
+    <div class="table-wrap"><table><tbody>{% for r in rules %}<tr>
+      <td style="width:40px"><input type="checkbox" name="enabled" value="{{ r.code }}" aria-label="{{ r.name }}" {{ 'checked' if r.is_enabled }} {{ 'disabled' if not admin }}></td>
+      <td><b>{{ r.name }}</b><div class="small muted">{{ r.description }}</div></td>
+      <td><span class="tag">{{ 'тип ТЗ' if r.level == 'type' else 'конкретний ТЗ' }}</span></td></tr>{% endfor %}</tbody></table></div></section>
+  <section class="panel"><div class="panel-head"><h2>Нормативи планування</h2></div>
+    <div class="table-wrap"><table><tbody>{% for p in params %}<tr>
+      <td><b>{{ p.description }}</b><div class="small muted">допустимо {{ p.min_value|num(2) }}–{{ p.max_value|num(2) }} {{ p.unit }}</div></td>
+      <td style="width:140px"><div class="row" style="flex-wrap:nowrap"><input name="param_{{ p.code }}" value="{{ p.value|num(2) }}" {{ 'disabled' if not admin }} inputmode="decimal" aria-label="{{ p.description }}"><span class="small muted">{{ p.unit }}</span></div></td></tr>{% endfor %}</tbody></table></div></section>
+</div>
+{% if admin %}<div><button class="btn">Зберегти налаштування</button></div>{% endif %}
+</form>
+<section class="panel" style="margin-top:18px"><div class="panel-head"><h2>Сумісність кузова і вантажу</h2></div><div class="table-wrap"><table class="matrix">
+  <thead><tr><th>Кузов</th>{% for c in cargos %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for b in bodies %}<tr><td><b>{{ b }}</b></td>{% for c in cargos %}<td class="{{ 'yes' if matrix[(b, c)] }}">{{ '✓' if matrix[(b, c)] else '' }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></section>
+<div class="cols" style="margin-top:18px">
+<section class="panel"><div class="panel-head"><h2>Обладнання</h2></div><div class="table-wrap"><table><tbody>
+  {% for e in equipment %}<tr><td><b>{{ e.name }}</b></td><td class="muted">{{ e.description }}</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="panel"><div class="panel-head"><h2>Версія схеми бази даних</h2></div><div class="table-wrap"><table><tbody>
+  {% for m in migrations %}<tr><td><b>{{ m.version }}</b></td><td>{{ m.description }}</td><td class="small muted">{{ m.applied_at|dt }}</td></tr>{% endfor %}</tbody></table></div></section>
+</div>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% from "macros.html" import icon, csrf with context %}<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0B57B8">
+<title>{% block title %}{% endblock %} · ВантажЛогістик</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="{{ url_for('static', filename='icon-192.png') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
+<link rel="preload" href="{{ url_for('static', filename='fonts/onest-cyrillic-400-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+</head>
+<body>
+{% if g.user %}
+{% set ep = request.endpoint or '' %}
+<div class="app">
+  <aside class="side" aria-label="Навігація">
+    <a class="brand" href="{{ url_for('dashboard') }}">
+      <span class="brand-mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h11v10H2z"/><path d="M13 9h5l3 4v3h-8"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg></span>
+      <span class="brand-name">ВантажЛогістик<small>керування перевезеннями</small></span>
+    </a>
+    <nav class="nav">
+      <div class="nav-group"><span>Робота</span>
+        <a href="{{ url_for('dashboard') }}" class="{{ 'active' if ep == 'dashboard' }}">{{ icon('home') }}Огляд</a>
+        <a href="{{ url_for('requests_list') }}" class="{{ 'active' if ep in ('requests_list','request_detail','request_edit') }}">{{ icon('board') }}Заявки</a>
+        <a href="{{ url_for('request_new') }}" class="{{ 'active' if ep == 'request_new' }}">{{ icon('plus') }}Нова заявка</a>
+        <a href="{{ url_for('routes_page') }}" class="{{ 'active' if ep == 'routes_page' }}">{{ icon('route') }}{{ 'Маршрути' if is_staff() else 'Мої маршрути' }}</a>
+      </div>
+      {% if is_staff() %}
+      <div class="nav-group"><span>Ресурси</span>
+        <a href="{{ url_for('vehicles_list') }}" class="{{ 'active' if ep in ('vehicles_list','vehicle_detail','vehicle_form') }}">{{ icon('truck') }}Автопарк</a>
+        <a href="{{ url_for('fleet_schedule') }}" class="{{ 'active' if ep == 'fleet_schedule' }}">{{ icon('gantt') }}Завантаженість</a>
+        <a href="{{ url_for('drivers_list') }}" class="{{ 'active' if ep.startswith('driver') }}">{{ icon('driver') }}Водії</a>
+        <a href="{{ url_for('vehicle_types') }}" class="{{ 'active' if ep == 'vehicle_types' }}">{{ icon('layers') }}Типи ТЗ</a>
+      </div>
+      <div class="nav-group"><span>Аналітика і налаштування</span>
+        <a href="{{ url_for('history') }}" class="{{ 'active' if ep == 'history' }}">{{ icon('chart') }}Виконані рейси</a>
+        <a href="{{ url_for('rules_page') }}" class="{{ 'active' if ep == 'rules_page' }}">{{ icon('rules') }}Правила підбору</a>
+        {% if g.user.role == 'admin' %}<a href="{{ url_for('users_page') }}" class="{{ 'active' if ep == 'users_page' }}">{{ icon('shield') }}Користувачі</a>{% endif %}
+      </div>
+      {% endif %}
+    </nav>
+    <div class="side-foot">
+      <div class="me"><span class="ava">{{ g.user.full_name|initials }}</span><div><b>{{ g.user.full_name|short_name }}</b><span>{{ g.user.role_name }}{% if g.user.company %}, {{ g.user.company }}{% endif %}</span></div></div>
+      <div class="side-actions">
+        <button class="btn ghost sm" type="button" data-theme-toggle title="Світла / темна тема">{{ icon('moon') }}Тема</button>
+        <form method="post" action="{{ url_for('logout') }}">{{ csrf() }}<button class="btn ghost sm">{{ icon('out') }}Вийти</button></form>
+      </div>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <button class="btn ghost icon menu-btn" type="button" data-menu aria-label="Меню">{{ icon('menu') }}</button>
+      <form class="search" method="get" action="{{ url_for('requests_list') }}" role="search">
+        {{ icon('search') }}<input name="q" value="{{ request.args.q if ep == 'requests_list' else '' }}" placeholder="Пошук заявки: номер, клієнт, адреса, вантаж, держномер" aria-label="Пошук заявок">
+        <input type="hidden" name="view" value="list">
+      </form>
+      <a class="btn" href="{{ url_for('request_new') }}">{{ icon('plus') }}Заявка</a>
+    </header>
+    <main class="page">
+      {% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}" role="status">{{ msg }}</div>{% endfor %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% else %}
+  {% block auth %}{% endblock %}
+{% endif %}
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

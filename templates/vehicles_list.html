@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% from "macros.html" import plate, sel with context %}
+{% block title %}Автопарк{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Автопарк</h1><p>{{ total }} ТЗ, згруповано за типом кузова</p></div>
+  <a class="btn" href="{{ url_for('vehicle_form') }}">Додати ТЗ</a></div>
+<form class="panel filters" method="get" style="margin-bottom:22px" data-autosubmit>
+  <div style="grid-column: span 2"><label for="f-q">Пошук</label><input id="f-q" name="q" value="{{ request.args.q or '' }}" placeholder="Держномер або модель"></div>
+  <div><label for="f-body">Кузов</label>{{ sel('body', bodies, request.args.body) }}</div>
+  <div><label for="f-city">База</label>{{ sel('city', cities, request.args.city) }}</div>
+  <div><label for="f-status">Стан</label><select id="f-status" name="status"><option value="">Робочі й на ремонті</option>
+    {% for k, n in VEHICLE_STATUS.items() %}<option value="{{ k }}" {{ 'selected' if request.args.status == k }}>{{ n }}</option>{% endfor %}</select></div>
+  <div><label for="f-equipment">Обладнання</label>{{ sel('equipment', equipment, request.args.equipment, empty='Будь-яке') }}</div>
+  <div><label for="f-mw">Вантажопідйомність від, кг</label><input id="f-mw" type="number" name="min_weight" value="{{ request.args.min_weight or '' }}"></div>
+  <div><label for="f-fo">Вільний у день</label><input id="f-fo" type="date" name="free_on" value="{{ request.args.free_on or '' }}"></div>
+  <div class="row"><button class="btn">Знайти</button><a class="btn ghost" href="{{ url_for('vehicles_list') }}">Скинути</a></div>
+</form>
+{% for body, items in groups.items() %}
+<div class="group"><div class="group-head"><h2>{{ body }}</h2><span class="n">{{ items|length }}</span></div>
+<div class="grid-cards">
+  {% for v in items %}
+  <a class="panel res" href="{{ url_for('vehicle_detail', vid=v.id) }}">
+    <div class="line1">{{ plate(v.plate_number, off=v.status != 'active') }}
+      {% if v.status != 'active' %}<span class="state {{ 'repair' if v.status == 'maintenance' else 'off' }}">{{ VEHICLE_STATUS[v.status] }}</span>
+      {% elif v.busy_now_with %}<span class="state busy">У рейсі {{ v.busy_now_with[-5:] }}</span>
+      {% else %}<span class="state free">Вільний</span>{% endif %}</div>
+    <div><div class="model">{{ v.brand_model }}</div><div class="small muted">{{ v.type_name }}, {{ v.manufacture_year }} р.</div></div>
+    <div class="specs"><span><b>{{ (v.max_weight_kg / 1000)|num(1) }} т</b></span><span><b>{{ v.max_volume_m3|num(0) }}</b> м³</span>
+      <span>{{ v.inner_length_m }}×{{ v.inner_width_m }}×{{ v.inner_height_m }} м</span>
+      {% if v.is_refrigerated %}<span class="tag cold">{{ v.temp_min_c|num(0) }}…{{ v.temp_max_c|num(0) }} °C</span>{% endif %}
+      {% if v.adr_allowed %}<span class="tag adr">ADR</span>{% endif %}</div>
+    <div class="small muted">Зараз: {{ v.current_city }}{% if v.current_city != v.base_city %}, база {{ v.base_city }}{% endif %}{% if v.next_trip_at %}. Наступний рейс {{ v.next_trip_at|dshort }}{% endif %}</div>
+    {% if v.equipment %}<div class="row" style="gap:4px">{% for e in v.equipment %}<span class="tag">{{ e }}</span>{% endfor %}</div>{% endif %}
+  </a>
+  {% endfor %}
+</div></div>
+{% else %}<div class="panel empty">За цими умовами ТЗ не знайдено.</div>{% endfor %}
+{% endblock %}

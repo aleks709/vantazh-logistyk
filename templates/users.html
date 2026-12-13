@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% from "macros.html" import csrf with context %}
+{% block title %}Користувачі{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Користувачі</h1><p>Ролі визначають, що бачить і може робити людина в системі</p></div></div>
+{% for role, rows in groups.items() %}
+<div class="group"><div class="group-head"><h2>{{ role }}</h2><span class="n">{{ rows|length }}</span></div>
+<section class="panel"><div class="table-wrap"><table>
+<thead><tr><th>Людина</th><th>Компанія</th><th class="r">Заявок</th><th>Останній вхід</th><th>Роль і доступ</th></tr></thead>
+<tbody>{% for u in rows %}<tr>
+  <td><div class="person"><span class="ava">{{ u.full_name|initials }}</span><div><b>{{ u.full_name }}</b><span class="small muted">{{ u.email }}</span></div></div></td>
+  <td>{{ u.company or '—' }}</td><td class="r">{{ u.requests }}</td><td class="small">{{ u.last_login_at|dshort if u.last_login_at else 'ще не входив' }}</td>
+  <td><form method="post" class="row">{{ csrf() }}<input type="hidden" name="user_id" value="{{ u.id }}">
+    <select name="role_id" style="width:auto" aria-label="Роль">{% for r in roles %}<option value="{{ r.id }}" {{ 'selected' if r.id == u.role_id }}>{{ r.name }}</option>{% endfor %}</select>
+    <label class="check"><input type="checkbox" name="is_active" {{ 'checked' if u.is_active }}> активний</label>
+    <button class="btn ghost sm">Зберегти</button></form></td></tr>{% endfor %}</tbody></table></div></section></div>
+{% endfor %}
+<form method="post" class="panel panel-pad stack">{{ csrf() }}<input type="hidden" name="action" value="create"><h2>Новий користувач</h2><div class="fields">
+  <div class="w2"><label>ПІБ *</label><input name="full_name" required></div><div><label>E-mail *</label><input type="email" name="email" required></div>
+  <div><label>Пароль * (від 8 символів)</label><input name="password" type="password" required minlength="8" autocomplete="new-password"></div>
+  <div><label>Телефон</label><input name="phone" placeholder="+380 67 123 45 67"></div><div><label>Компанія</label><input name="company"></div>
+  <div><label>Роль</label><select name="role_id">{% for r in roles %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}</select></div>
+</div><div><button class="btn">Створити</button></div></form>
+{% endblock %}

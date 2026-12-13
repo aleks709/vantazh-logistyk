@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Маршрути{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ 'Маршрути клієнтів' if is_staff() else 'Мої маршрути' }}</h1>
+  <p>Маршрут зберігається один раз і використовується в нових заявках. Його можна обрати у формі заявки.</p></div>
+  <a class="btn" href="{{ url_for('request_new') }}">Нова заявка</a></div>
+{% for company, rows in groups.items() %}
+<div class="group"><div class="group-head"><h2>{{ company }}</h2><span class="n">{{ rows|length }}</span></div>
+<section class="panel"><div class="table-wrap"><table>
+  <thead><tr><th>Звідки</th><th>Куди</th><th class="r">Відстань</th><th class="r">Заявок</th><th>Остання подача</th><th></th></tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    <td><b>{{ r.origin_city }}</b><div class="small muted">{{ r.origin_address }}</div></td>
+    <td><b>{{ r.dest_city }}</b><div class="small muted">{{ r.dest_address }}</div></td>
+    <td class="r">{{ r.distance_km|num }} км</td><td class="r">{{ r.requests }}</td><td>{{ r.last_pickup|dshort }}</td>
+    <td><a class="btn ghost sm" href="{{ url_for('requests_list', view='list', q=r.origin_address) }}">Заявки</a></td></tr>{% endfor %}</tbody>
+</table></div></section></div>
+{% else %}<div class="panel empty">Маршрутів ще немає — вони з’являться після першої заявки.</div>{% endfor %}
+{% endblock %}

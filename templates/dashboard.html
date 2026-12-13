@@ -1,0 +1,86 @@
+{% extends "base.html" %}{% from "macros.html" import status, plate, cargo_tags with context %}
+{% block title %}Огляд{% endblock %}
+{% block content %}
+{% set first = g.user.full_name.split()[1] if g.user.full_name.split()|length > 1 else g.user.full_name %}
+<div class="hello">
+  <div><h1>{{ 'Доброго ранку' if now.hour < 12 else 'Добрий день' if now.hour < 18 else 'Добрий вечір' }}, {{ first }}</h1>
+    <p>{{ now.strftime('%d.%m.%Y') }}.
+    {% if is_staff() %}{% set w = summary.WAITING.cnt %}{% if w %}{{ w }} {{ 'заявка чекає' if w == 1 else 'заявки чекають' if w < 5 else 'заявок чекають' }} на призначення ресурсів.{% else %}Усі подані заявки забезпечено транспортом.{% endif %}
+    {% else %}Тут видно ваші заявки та їхній поточний стан.{% endif %}</p></div>
+  {% if is_staff() and summary.WAITING.cnt %}<a class="btn" href="{{ url_for('requests_list', status='WAITING', view='list') }}">Розподілити заявки</a>{% endif %}
+</div>
+
+<div class="pipeline">
+  {% for code in ['NEW','WAITING','ASSIGNED','IN_TRANSIT','DONE','CANCELLED'] %}{% set s = summary[code] %}
+  <a href="{{ url_for('requests_list', status=code, view='list') }}">{{ status(code, s.name) }}<b>{{ s.cnt }}</b></a>
+  {% endfor %}
+</div>
+
+{% if is_staff() %}
+<div class="kpis">
+  {% macro delta(cur, prev, better_up=True, unit='%', digits=1) %}{% if prev is not none and cur is not none %}{% set d = cur - prev %}
+    <span class="{{ 'up' if (d >= 0) == better_up else 'down' }}">{{ '+' if d >= 0 }}{{ d|num(digits) }}{{ unit }}</span> до минулого місяця{% endif %}{% endmacro %}
+  <div class="panel kpi"><span class="muted small">Виконано рейсів за місяць</span><div class="v">{{ kpi.trips if kpi else 0 }}</div>
+    <div class="d">{% if kpi_prev %}{{ delta(kpi.trips, kpi_prev.trips, True, '', 0) }}{% endif %}</div></div>
+  <div class="panel kpi"><span class="muted small">Доставлено вчасно</span><div class="v">{{ kpi.on_time_pct|num(1) if kpi else '—' }}%</div>
+    <div class="d">{% if kpi_prev %}{{ delta(kpi.on_time_pct, kpi_prev.on_time_pct, True, ' п.п.') }}{% endif %}</div></div>
+  <div class="panel kpi"><span class="muted small">Частка порожнього пробігу</span><div class="v">{{ kpi.empty_share_pct|num(1) if kpi else '—' }}%</div>
+    <div class="d">{% if kpi_prev %}{{ delta(kpi.empty_share_pct, kpi_prev.empty_share_pct, False, ' п.п.') }}{% endif %}</div></div>
+  <div class="panel kpi"><span class="muted small">Вартість рейсів за місяць</span><div class="v">{{ (kpi.revenue / 1000)|num(0) if kpi else 0 }} тис. ₴</div>
+    <div class="d">{{ kpi.km|num if kpi else 0 }} км</div></div>
+</div>
+
+<div class="cols-2-1" style="margin-bottom:18px">
+  <section class="panel">
+    <div class="panel-head"><h2>Виконані рейси по місяцях</h2><a class="small" href="{{ url_for('history') }}">Усі рейси</a></div>
+    <div class="panel-pad">
+      {% set mx = (months|map(attribute='trips')|max) if months else 1 %}
+      <div class="bars" role="img" aria-label="Кількість виконаних рейсів по місяцях">
+        {% for m in months %}<div class="b {{ 'cur' if loop.last }}"><span class="val">{{ m.trips }}</span>
+          <span class="col" style="height:{{ (m.trips / mx * 100)|round }}%"></span>
+          <span class="lab">{{ ['січ','лют','бер','кві','тра','чер','лип','сер','вер','жов','лис','гру'][m.month.month - 1] }}</span></div>{% endfor %}
+      </div>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Ресурси зараз</h2></div>
+    <ul class="list">
+      <li><span class="grow">Автомобілі в рейсі</span><b class="num">{{ fleet.busy }} з {{ fleet.active }}</b></li>
+      <li><span class="grow">На ремонті</span><b class="num">{{ fleet.repair }}</b></li>
+      <li><span class="grow">Водії вільні</span><b class="num">{{ drivers.free or 0 }}</b></li>
+      <li><span class="grow">Водії в рейсі</span><b class="num">{{ drivers.busy or 0 }}</b></li>
+      <li><span class="grow">Відпустка, лікарняний</span><b class="num">{{ drivers.absent or 0 }}</b></li>
+    </ul>
+  </section>
+</div>
+{% endif %}
+
+<div class="cols-2-1">
+  <section class="panel">
+    <div class="panel-head"><h2>{{ 'Найближчі перевезення' if is_staff() else 'Мої активні заявки' }}</h2><a class="small" href="{{ url_for('requests_list', view='board') }}">Дошка заявок</a></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Заявка</th><th>Маршрут</th><th>Подача</th><th>Транспорт</th><th>Стан</th></tr></thead>
+      <tbody>
+      {% for r in upcoming %}
+      <tr><td><a href="{{ url_for('request_detail', rid=r.id) }}"><b>{{ r.request_number }}</b></a><div class="small muted">{{ r.client_company or r.client_name }}</div></td>
+        <td>{{ r.origin_city }} → {{ r.dest_city }} {{ cargo_tags(r) }}<div class="small muted">{{ r.total_weight_kg|num }} кг, {{ r.distance_km|num }} км</div></td>
+        <td class="num">{{ r.pickup_at|dshort }}</td>
+        <td>{% if r.plate_number %}{{ plate(r.plate_number) }}<div class="small muted">{{ r.driver_name|short_name }}</div>{% else %}<span class="faint">не призначено</span>{% endif %}</td>
+        <td>{{ status(r.status_code, r.status_name) }}</td></tr>
+      {% else %}<tr><td colspan="5"><div class="empty">Активних заявок немає. <a href="{{ url_for('request_new') }}">Створіть заявку</a>, щоб замовити перевезення.</div></td></tr>{% endfor %}
+      </tbody></table></div>
+  </section>
+  {% if is_staff() %}
+  <section class="panel">
+    <div class="panel-head"><h2>Потребує уваги</h2></div>
+    <ul class="list">
+      {% for a in attention %}
+      <li><span class="dot-warn"></span><div class="grow">
+        <a href="{{ url_for('request_detail', rid=a.id) if a.kind == 'request' else url_for('driver_detail', did=a.id) if a.kind == 'driver' else url_for('vehicle_detail', vid=a.id) }}"><b>{{ a.title }}</b></a>
+        <div class="small muted">{{ a.note }}</div></div></li>
+      {% else %}<li class="muted">Нічого термінового</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

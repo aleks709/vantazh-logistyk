@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% from "macros.html" import csrf with context %}
+{% block title %}{{ 'Редагування водія' if did else 'Новий водій' }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ d.full_name if did else 'Новий водій' }}</h1></div>
+<form method="post" class="panel panel-pad stack" style="max-width:900px">{{ csrf() }}<div class="fields">
+  <div class="w2"><label>ПІБ *</label><input name="full_name" required value="{{ d.full_name or '' }}"></div>
+  <div><label>Телефон *</label><input name="phone" required placeholder="+380 67 123 45 67" value="{{ d.phone or '' }}"></div>
+  <div><label>Посвідчення *</label><input name="license_number" required maxlength="9" placeholder="ВХС123456" value="{{ d.license_number or '' }}"></div>
+  <div><label>Дійсне до *</label><input type="date" name="license_valid_until" required value="{{ d.license_valid_until or '' }}"></div>
+  <div><label>ADR-свідоцтво до</label><input type="date" name="adr_certificate_until" value="{{ d.adr_certificate_until or '' }}"></div>
+  <div><label>Стаж, років</label><input type="number" min="0" max="60" name="experience_years" value="{{ d.experience_years or 0 }}"></div>
+  <div><label>Працює з</label><input type="date" name="hired_at" value="{{ d.hired_at or now.date() }}"></div>
+  <div class="wall"><label>Категорії посвідчення</label><div class="chips">{% for c in categories %}<label class="chip-check" title="{{ c.description }}"><input type="checkbox" name="categories" value="{{ c.code }}" {{ 'checked' if c.code in cats }}><span>{{ c.code }}</span></label>{% endfor %}</div></div>
+  <div class="wall"><label class="check"><input type="checkbox" name="is_active" {{ 'checked' if d.is_active or not did }}> Працює в компанії</label></div>
+</div><div class="row"><button class="btn">Зберегти</button><a class="btn ghost" href="{{ url_for('driver_detail', did=did) if did else url_for('drivers_list') }}">Скасувати</a></div></form>
+{% endblock %}

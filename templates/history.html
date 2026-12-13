@@ -1,0 +1,35 @@
+{% extends "base.html" %}{% from "macros.html" import plate, sel, pager with context %}
+{% block title %}Виконані рейси{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Виконані рейси</h1><p>Історія перевезень і використання автопарку</p></div></div>
+<form class="panel filters" method="get" style="margin-bottom:18px" data-autosubmit>
+  <div><label for="f-vehicle">ТЗ</label>{{ sel('vehicle', vehicles, request.args.vehicle, label='plate_number') }}</div>
+  <div><label for="f-driver">Водій</label>{{ sel('driver', drivers_all, request.args.driver, label='full_name') }}</div>
+  <div><label for="f-df">Завершено з</label><input id="f-df" type="date" name="date_from" value="{{ request.args.date_from or '' }}"></div>
+  <div><label for="f-dt">по</label><input id="f-dt" type="date" name="date_to" value="{{ request.args.date_to or '' }}"></div>
+  <div><label>&nbsp;</label><label class="check"><input type="checkbox" name="late" value="1" {{ 'checked' if request.args.late }}> Лише із запізненням</label></div>
+  <div class="row"><button class="btn">Показати</button><a class="btn ghost" href="{{ url_for('history') }}">Скинути</a></div>
+</form>
+<div class="kpis">
+  <div class="panel kpi"><span class="muted small">Рейсів</span><div class="v">{{ totals.trips }}</div><div class="d">вчасно {{ totals.on_time|num(1) if totals.on_time else '—' }}%</div></div>
+  <div class="panel kpi"><span class="muted small">Кілометрів</span><div class="v">{{ totals.km|num }}</div><div class="d">порожнім {{ totals.empty_share|num(1) if totals.empty_share else '—' }}%</div></div>
+  <div class="panel kpi"><span class="muted small">Перевезено</span><div class="v">{{ (totals.weight / 1000)|num(1) }} т</div></div>
+  <div class="panel kpi"><span class="muted small">Вартість</span><div class="v">{{ (totals.revenue / 1000)|num(0) }} тис. ₴</div></div>
+</div>
+<section class="panel" style="margin-bottom:18px"><div class="table-wrap"><table>
+<thead><tr><th>Заявка</th><th>Клієнт</th><th>Маршрут</th><th>ТЗ, водій</th><th>Завершено</th><th class="r">Км</th><th class="r">Вартість, ₴</th></tr></thead>
+<tbody>{% for t in trips %}<tr>
+  <td><a href="{{ url_for('request_detail', rid=t.request_id) }}">{{ t.request_number }}</a></td><td>{{ t.client_company or t.client_name }}</td>
+  <td>{{ t.origin_city }} → {{ t.dest_city }}<div class="small muted">{{ t.total_weight_kg|num }} кг</div></td>
+  <td>{{ plate(t.plate_number) }}<div class="small muted">{{ t.driver_name|short_name }}</div></td>
+  <td>{{ t.actual_end|dshort }} {% if t.on_time %}<span class="tag ok">вчасно</span>{% else %}<span class="tag bad">із запізненням</span>{% endif %}</td>
+  <td class="r">{{ t.distance_km|num }}<div class="small muted">+{{ t.approach_km|num }} подача</div></td><td class="r">{{ t.cost|num }}</td></tr>
+{% else %}<tr><td colspan="7"><div class="empty">За цими умовами рейсів немає</div></td></tr>{% endfor %}</tbody></table></div>
+{{ pager(pg) }}</section>
+<section class="panel"><div class="panel-head"><h2>Використання автопарку</h2></div><div class="table-wrap"><table>
+<thead><tr><th>ТЗ</th><th>Тип</th><th class="r">Рейсів</th><th class="r">Км</th><th class="r">Порожній пробіг</th><th class="r">Сер. завантаження</th><th class="r">Вартість, ₴</th></tr></thead>
+<tbody>{% for u in usage %}<tr><td><a href="{{ url_for('vehicle_detail', vid=u.vehicle_id) }}">{{ plate(u.plate_number) }}</a></td><td>{{ u.type_name }}</td>
+  <td class="r">{{ u.trips_done }}</td><td class="r">{{ u.total_km|num }}</td><td class="r">{{ u.empty_share_pct|num(1) }}%</td>
+  <td class="r">{{ u.avg_load_pct|num(1) }}%<div class="meter {{ 'warn' if u.avg_load_pct < 40 }}" style="margin-top:4px"><span style="width:{{ [u.avg_load_pct, 100]|min }}%"></span></div></td>
+  <td class="r">{{ u.total_revenue|num }}</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

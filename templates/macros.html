@@ -1,0 +1,55 @@
+{% macro csrf() %}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro plate(no, size='', off=False) %}<span class="plate {{ size }} {{ 'off' if off }}" aria-label="Держномер {{ no }}"><span class="ua">UA</span><span class="no">{{ no[:2] }} {{ no[2:6] }} {{ no[6:] }}</span></span>{% endmacro %}
+
+{% macro status(code, name) %}<span class="st st-{{ code }}">{{ name }}</span>{% endmacro %}
+
+{% macro sel(name, items, value, key='id', label='name', empty='Усі') %}
+<select name="{{ name }}" id="f-{{ name }}">{% if empty %}<option value="">{{ empty }}</option>{% endif %}
+{% for i in items %}<option value="{{ i[key] }}" {{ 'selected' if (value|string) == (i[key]|string) }}>{{ i[label] }}</option>{% endfor %}
+</select>{% endmacro %}
+
+{% macro cargo_tags(r) %}
+{% if r.needs_temp %}<span class="tag cold">❄ t°</span>{% endif %}
+{% if r.needs_adr %}<span class="tag adr">ADR</span>{% endif %}
+{% if r.has_fragile %}<span class="tag fragile">крихке</span>{% endif %}
+{% endmacro %}
+
+{% macro pager(pg) %}
+{% if pg.pages > 1 %}
+<nav class="pager" aria-label="Сторінки">
+  <span>{{ pg.offset + 1 }}–{{ [pg.offset + 25, pg.total]|min }} з {{ pg.total }}</span>
+  <span class="pages">
+    {% if pg.page > 1 %}<a href="{{ url_with(page=pg.page - 1) }}" aria-label="Попередня">‹</a>{% endif %}
+    {% for n in range(1, pg.pages + 1) %}
+      {% if n == pg.page %}<em>{{ n }}</em>
+      {% elif n <= 2 or n > pg.pages - 2 or (n - pg.page)|abs <= 1 %}<a href="{{ url_with(page=n) }}">{{ n }}</a>
+      {% elif n == 3 or n == pg.pages - 2 %}<span>…</span>{% endif %}
+    {% endfor %}
+    {% if pg.page < pg.pages %}<a href="{{ url_with(page=pg.page + 1) }}" aria-label="Наступна">›</a>{% endif %}
+  </span>
+</nav>
+{% endif %}
+{% endmacro %}
+
+{% macro icon(name) -%}
+<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{%- if name == 'home' %}<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>
+{%- elif name == 'board' %}<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/>
+{%- elif name == 'plus' %}<path d="M12 5v14M5 12h14"/>
+{%- elif name == 'truck' %}<path d="M2 6h11v10H2z"/><path d="M13 9h5l3 4v3h-8"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>
+{%- elif name == 'driver' %}<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>
+{%- elif name == 'layers' %}<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>
+{%- elif name == 'route' %}<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/>
+{%- elif name == 'gantt' %}<path d="M3 4v16h18"/><path d="M7 8h6M10 12h8M7 16h5"/>
+{%- elif name == 'chart' %}<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>
+{%- elif name == 'rules' %}<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>
+{%- elif name == 'shield' %}<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/>
+{%- elif name == 'search' %}<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>
+{%- elif name == 'moon' %}<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>
+{%- elif name == 'out' %}<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/>
+{%- elif name == 'menu' %}<path d="M4 7h16M4 12h16M4 17h16"/>
+{%- elif name == 'bolt' %}<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>
+{%- elif name == 'edit' %}<path d="M4 20h4L20 8l-4-4L4 16v4z"/>
+{%- endif %}</svg>
+{%- endmacro %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% from "macros.html" import csrf with context %}
+{% block title %}Типи ТЗ{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Типи транспортних засобів</h1><p>Технічні характеристики моделей. Зміна тут діє на всі ТЗ цього типу.</p></div></div>
+{% for body, rows in groups.items() %}
+<div class="group"><div class="group-head"><h2>{{ body }}</h2><span class="n">{{ rows|length }}</span></div>
+<section class="panel"><div class="table-wrap"><table>
+<thead><tr><th>Назва</th><th class="r">Вантажопідйомн.</th><th class="r">Об’єм</th><th class="r">Кузов Д×Ш×В, м</th><th>t°, °C</th><th>ADR</th><th>Кат.</th><th class="r">км/год</th><th class="r">₴/км</th><th class="r">ТЗ</th></tr></thead>
+<tbody>{% for t in rows %}<tr><td><b>{{ t.name }}</b></td><td class="r">{{ t.max_weight_kg|num }} кг</td><td class="r">{{ t.max_volume_m3|num(0) }} м³</td>
+  <td class="r">{{ t.inner_length_m }} × {{ t.inner_width_m }} × {{ t.inner_height_m }}</td>
+  <td>{{ (t.temp_min_c|num(0) ~ '…' ~ t.temp_max_c|num(0)) if t.is_refrigerated else '—' }}</td><td>{{ 'так' if t.adr_allowed else '' }}</td>
+  <td>{{ t.required_license }}</td><td class="r">{{ t.avg_speed_kmh|num(0) }}</td><td class="r">{{ t.cost_per_km|num(2) }}</td><td class="r">{{ t.cnt }}</td></tr>{% endfor %}</tbody>
+</table></div></section></div>
+{% endfor %}
+{% if g.user.role == 'admin' %}
+<form method="post" class="panel panel-pad stack">{{ csrf() }}<h2>Новий тип</h2><div class="fields">
+  <div class="w2"><label>Назва *</label><input name="name" required></div>
+  <div><label>Кузов *</label><select name="body_type_id">{% for b in bodies %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></div>
+  <div><label>Категорія водія *</label><select name="required_license">{% for l in licenses %}<option>{{ l.code }}</option>{% endfor %}</select></div>
+  <div><label>Вантажопідйомність, кг *</label><input type="number" step="0.1" name="max_weight_kg" required></div>
+  <div><label>Об’єм, м³ *</label><input type="number" step="0.01" name="max_volume_m3" required></div>
+  <div><label>Довжина, м *</label><input type="number" step="0.01" name="inner_length_m" required></div>
+  <div><label>Ширина, м *</label><input type="number" step="0.01" name="inner_width_m" required></div>
+  <div><label>Висота, м *</label><input type="number" step="0.01" name="inner_height_m" required></div>
+  <div><label>Середня швидкість, км/год</label><input type="number" step="1" name="avg_speed_kmh" value="65"></div>
+  <div><label>Тариф, ₴/км *</label><input type="number" step="0.01" name="cost_per_km" required></div>
+  <div><label>t° від</label><input type="number" step="0.5" name="temp_min_c"></div><div><label>t° до</label><input type="number" step="0.5" name="temp_max_c"></div>
+  <div class="wall row" style="gap:20px"><label class="check"><input type="checkbox" name="is_refrigerated"> Холодильна установка</label>
+    <label class="check"><input type="checkbox" name="adr_allowed"> Допуск ADR</label></div>
+</div><div><button class="btn">Додати тип</button></div></form>
+{% endif %}
+{% endblock %}

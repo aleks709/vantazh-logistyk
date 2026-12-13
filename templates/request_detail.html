@@ -1,0 +1,152 @@
+{% extends "base.html" %}{% from "macros.html" import status, plate, cargo_tags, csrf, icon with context %}
+{% block title %}Заявка {{ r.request_number }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="row" style="gap:12px"><h1>{{ r.request_number }}</h1>{{ status(r.status_code, r.status_name) }} {{ cargo_tags(r) }}</div>
+    <p>{{ r.client_company or r.client_name }}{% if r.client_company %}, {{ r.client_name }}{% endif %}. Створено {{ r.created_at|dshort }}</p></div>
+  <div class="row">
+    {% if r.status_code in ('NEW','WAITING') and (is_staff() or r.status_code == 'NEW') %}
+      <a class="btn ghost" href="{{ url_for('request_edit', rid=r.id) }}">{{ icon('edit') }}Редагувати</a>{% endif %}
+    {% for t in transitions %}
+      <form class="inline" method="post" action="{{ url_for('request_status', rid=r.id) }}" {% if t.code == 'CANCELLED' %}data-confirm="Скасувати заявку {{ r.request_number }}? Призначені ресурси буде звільнено."{% endif %}>
+        {{ csrf() }}<input type="hidden" name="status" value="{{ t.code }}">
+        <button class="btn {{ 'danger' if t.code == 'CANCELLED' else ('go' if t.code in ('DONE','IN_TRANSIT') else ('ghost' if t.code == 'WAITING' and r.status_code == 'ASSIGNED' else '')) }}">
+          {{ {'WAITING': ('Повернути в очікування' if r.status_code == 'ASSIGNED' else 'Подати диспетчеру'),
+              'IN_TRANSIT': 'Рейс розпочато', 'DONE': 'Вантаж доставлено', 'CANCELLED': 'Скасувати заявку'}[t.code] }}</button>
+      </form>
+    {% endfor %}
+  </div>
+</div>
+
+<section class="panel" style="margin-bottom:18px">
+  <div class="trip">
+    <div class="pt"><b>{{ r.origin_city }}</b><span>{{ r.origin_address }}</span></div>
+    <div class="road"></div>
+    <div class="mid"><b>{{ r.distance_km|num }} км</b>у дорозі від {{ trip_h|num(1) }} год</div>
+    <div class="road"></div>
+    <div class="pt end"><b>{{ r.dest_city }}</b><span>{{ r.dest_address }}</span></div>
+  </div>
+  <div class="timeline-h">
+    <div>Подача під завантаження<b>{{ r.pickup_at|dt }}</b></div>
+    <div>Доставити до<b>{{ r.deliver_by|dt }}</b></div>
+    <div>{% if r.planned_start %}Виїзд ТЗ на подачу<b>{{ r.planned_start|dt }}</b>{% else %}Транспорт<b class="faint">ще не призначено</b>{% endif %}</div>
+    <div>{% if r.planned_end %}Розрахункове завершення<b>{{ r.planned_end|dt }}</b>{% else %}Час на доставку<b>{{ (r.deliver_by - r.pickup_at)|dur }}</b>{% endif %}</div>
+  </div>
+</section>
+
+<div class="cols-2-1" style="margin-bottom:18px">
+  <section class="panel">
+    <div class="panel-head"><h2>Вантаж</h2><span class="muted small">{{ req.total_weight_kg|num }} кг, {{ req.total_volume_m3|num(1) }} м³</span></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Що</th><th class="r">Місць</th><th class="r">Кожне, кг</th><th class="r">Д × Ш × В, м</th><th class="r">Разом, кг</th><th>Умови</th></tr></thead>
+      <tbody>{% for c in cargos %}
+      <tr><td><b>{{ c.description }}</b><div class="small muted">{{ c.type_name }}</div></td>
+        <td class="r">{{ c.quantity }}</td><td class="r">{{ c.unit_weight_kg|num(1) }}</td>
+        <td class="r">{{ c.length_m }} × {{ c.width_m }} × {{ c.height_m }}</td><td class="r">{{ c.total_weight_kg|num }}</td>
+        <td><div class="row" style="gap:4px">{% if c.temp_min_c is not none %}<span class="tag cold">{{ c.temp_min_c|num(0) }}…{{ c.temp_max_c|num(0) }} °C</span>{% endif %}
+          {% if c.adr_class %}<span class="tag adr">ADR {{ c.adr_class }}</span>{% endif %}
+          {% if c.is_fragile %}<span class="tag fragile">крихке</span>{% elif c.is_stackable %}<span class="tag">до {{ c.max_stack_layers }} ярусів</span>{% else %}<span class="tag">не штабелюється</span>{% endif %}</div></td></tr>
+      {% endfor %}</tbody></table></div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Вимоги до транспорту</h2></div>
+    <div class="panel-pad kv">
+      <div>Найбільше місце</div><div>{{ req.max_long_side_m|num(2) }} × {{ req.max_short_side_m|num(2) }} × {{ req.max_height_m|num(2) }} м</div>
+      <div>Температура</div><div>{% if req.needs_temp %}{% if req.temp_low_c is not none %}{% if req.temp_low_c > req.temp_high_c %}<span class="tag bad">режими вантажів несумісні</span>{% else %}від {{ req.temp_low_c|num(0) }} до {{ req.temp_high_c|num(0) }} °C{% endif %}{% else %}потрібен рефрижератор{% endif %}{% else %}без режиму{% endif %}</div>
+      <div>Небезпечний вантаж</div><div>{{ 'так, потрібен допуск ADR' if req.needs_adr else 'ні' }}</div>
+      <div>Обладнання</div><div>{% for e in req_eq %}<span class="tag">{{ e.name }}</span> {% else %}не потрібне{% endfor %}</div>
+      <div>Побажання</div><div>{{ r.special_conditions or '—' }}</div>
+    </div>
+  </section>
+</div>
+
+{% if matches %}
+<section class="panel" style="margin-bottom:18px" id="match">
+  <div class="panel-head">
+    <div><h2>Підбір транспорту</h2>
+      <p class="small muted" style="margin:4px 0 0">Перевірено {{ matches|length }} ТЗ за {{ rules|length }} правилами. Придатних: <b>{{ suitable|length }}</b>. Порядок — за вартістю «подача + рейс», далі за завантаженням.</p></div>
+    {% if suitable %}<form method="post" action="{{ url_for('request_auto_assign', rid=r.id) }}">{{ csrf() }}<button class="btn go">{{ icon('bolt') }}Призначити найвигідніший</button></form>{% endif %}
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>Транспорт</th><th>Звідки подача</th><th class="r">Завантаження</th><th class="r">Підлога / LDM</th><th class="r">Вартість, ₴</th><th>Розрахункове завершення</th><th></th></tr></thead>
+    <tbody>
+    {% for m in suitable %}
+    <tr class="{{ 'pick' if m.vehicle_id == chosen }}">
+      <td class="num"><b>{{ m.rank_no }}</b></td>
+      <td>{{ plate(m.plate_number) }}<div class="small"><b>{{ m.brand_model }}</b></div><div class="small muted">{{ m.type_name }}</div></td>
+      <td>{{ m.from_city }}<div class="small muted">{% if m.approach_km > 0 %}{{ m.approach_km|num }} км порожнім, виїзд {{ m.planned_start|hm }}{% else %}на місці{% endif %}</div></td>
+      <td class="r">{{ m.weight_util_pct|num(1) }}%<div class="meter" style="margin-top:4px"><span style="width:{{ [m.weight_util_pct, 100]|min }}%"></span></div></td>
+      <td class="r">{{ m.floor_util_pct|num(0) }}%<div class="small muted">{{ m.ldm|num(1) }} LDM</div></td>
+      <td class="r"><b>{{ m.estimated_cost|num }}</b><div class="small muted">подача {{ m.approach_cost|num }}</div></td>
+      <td>{{ m.planned_end|dshort }}</td>
+      <td><a class="btn sm {{ '' if m.vehicle_id == chosen else 'ghost' }}" href="{{ url_for('request_detail', rid=r.id, vehicle_id=m.vehicle_id) }}#drivers">Обрати</a></td>
+    </tr>
+    {% else %}<tr><td colspan="8"><div class="empty">Жоден ТЗ не проходить усі правила. Нижче видно, що саме заважає — змініть вимоги або дати.</div></td></tr>{% endfor %}
+    </tbody></table></div>
+  {% if rejected %}
+  <details style="border-top:1px solid var(--line)"><summary class="panel-pad" style="cursor:pointer"><b>Не підходять: {{ rejected|length }}</b> <span class="muted small">— з причинами</span></summary>
+    <div class="table-wrap"><table><tbody>
+    {% for m in rejected %}<tr class="dim"><td style="width:150px">{{ plate(m.plate_number, off=True) }}</td><td>{{ m.brand_model }}<div class="small">{{ m.type_name }}</div></td>
+      <td><div class="reject">{% for f in m.failed_rules %}<span title="{{ rules[f].description }}">{{ rules[f].name }}</span>{% endfor %}</div></td></tr>{% endfor %}
+    </tbody></table></div></details>
+  {% endif %}
+</section>
+{% if chosen %}
+<section class="panel" style="margin-bottom:18px" id="drivers">
+  <div class="panel-head"><h2>Водій для {{ plate((matches|selectattr('vehicle_id','equalto',chosen)|first).plate_number) }}</h2></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Водій</th><th class="r">Стаж</th><th>Перевірка</th><th></th></tr></thead>
+    <tbody>{% for d in drivers if d.is_suitable %}
+    <tr>
+      <td><div class="person"><span class="ava">{{ d.full_name|initials }}</span><div><b>{{ d.full_name }}</b><span class="small muted">{{ d.phone }}</span></div></div></td>
+      <td class="r">{{ d.experience_years }} р.</td><td><span class="tag ok">може їхати</span></td>
+      <td><form method="post" action="{{ url_for('request_assign', rid=r.id) }}">{{ csrf() }}
+          <input type="hidden" name="vehicle_id" value="{{ chosen }}"><input type="hidden" name="driver_id" value="{{ d.driver_id }}">
+          <button class="btn sm">Призначити</button></form></td>
+    </tr>{% else %}<tr><td colspan="4"><div class="empty">Для цього ТЗ немає вільного водія — оберіть інший транспорт.</div></td></tr>{% endfor %}</tbody></table></div>
+  {% set busy = drivers|rejectattr('is_suitable')|list %}
+  {% if busy %}<details style="border-top:1px solid var(--line)"><summary class="panel-pad" style="cursor:pointer"><b>Не можуть їхати: {{ busy|length }}</b></summary>
+    <div class="table-wrap"><table><tbody>{% for d in busy %}<tr class="dim"><td>{{ d.full_name }}</td>
+      <td><div class="reject">{% for f in d.failed_rules %}<span>{{ DRIVER_RULES[f] }}</span>{% endfor %}</div></td></tr>{% endfor %}</tbody></table></div></details>{% endif %}
+</section>
+{% endif %}
+{% endif %}
+
+<section class="panel" id="tracking" style="margin-bottom:18px">
+  <div class="panel-head"><div><h2>Посилання для отримувача</h2>
+    <p class="small muted" style="margin:4px 0 0">Отримувач бачить статус, машину і орієнтовний час прибуття без входу в систему. Вартості й контактів клієнта на сторінці немає.</p></div>
+    <a class="btn ghost sm" href="{{ tracking_url }}" target="_blank" rel="noopener">Відкрити</a></div>
+  <div class="panel-pad copy-row">
+    <input id="track-url" value="{{ tracking_url }}" readonly aria-label="Посилання для відстеження">
+    <button class="btn sm" type="button" data-copy="#track-url">Скопіювати</button>
+    <form method="post" action="{{ url_for('tracking_regenerate', rid=r.id) }}" data-confirm="Створити нове посилання? Старе перестане працювати.">{{ csrf() }}
+      <button class="btn ghost sm">Нове посилання</button></form>
+  </div>
+</section>
+
+<div class="cols">
+  <section class="panel">
+    <div class="panel-head"><h2>Призначення</h2></div>
+    {% for a in assignments %}
+    <div class="panel-pad" style="border-bottom:1px solid var(--line)">
+      <div class="row" style="justify-content:space-between">{{ plate(a.plate_number, off=not a.is_active) }}
+        {% if a.is_active %}<span class="tag ok">чинне</span>{% else %}<span class="tag">скасоване</span>{% endif %}</div>
+      <p style="margin:10px 0 4px"><b>{{ a.brand_model }}</b>, водій {{ a.driver_name }}, {{ a.driver_phone }}</p>
+      <div class="small muted">Подача з міста {{ a.from_city }} ({{ a.approach_km|num }} км). Вікно {{ a.planned_start|dshort }} – {{ a.planned_end|dshort }}.
+        Призначив {{ a.assigned_by_name|short_name }} {{ a.assigned_at|dshort }}.
+        {% if a.actual_start %}Фактично: {{ a.actual_start|dshort }} – {{ a.actual_end|dshort if a.actual_end else 'в дорозі' }}.{% endif %}
+        {% if a.cancel_reason %}<br>Причина скасування: {{ a.cancel_reason }}{% endif %}</div>
+      {% if a.is_active and is_staff() and r.status_code == 'ASSIGNED' %}
+      <form method="post" action="{{ url_for('request_unassign', rid=r.id) }}" class="row" style="margin-top:10px">{{ csrf() }}
+        <input name="reason" placeholder="Причина" style="max-width:240px" required><button class="btn danger sm">Скасувати призначення</button></form>{% endif %}
+    </div>
+    {% else %}<div class="empty">{% if r.status_code == 'NEW' %}Подайте заявку диспетчеру, щоб підібрати транспорт.{% else %}Транспорт ще не призначено.{% endif %}</div>{% endfor %}
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Історія</h2></div>
+    <ul class="log">{% for h in history %}
+      <li>{{ status(h.new_code, h.new_name) }} <span class="small muted">{{ h.changed_at|dt }}, {{ h.who|short_name if h.who else 'система' }}</span>
+        {% if h.comment %}<div class="small">{{ h.comment }}</div>{% endif %}</li>{% endfor %}</ul>
+  </section>
+</div>
+{% endblock %}

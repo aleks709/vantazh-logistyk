@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% from "macros.html" import csrf with context %}
+{% block title %}Реєстрація{% endblock %}
+{% block auth %}
+<div class="auth">
+  <section class="auth-art">
+    <div class="brand-name" style="color:#fff">ВантажЛогістик</div>
+    <div><h1>Замовляйте перевезення онлайн</h1>
+      <p>Після реєстрації ви зможете створювати заявки, зберігати типові маршрути і бачити, де зараз ваш вантаж.</p></div>
+    <div></div><div class="lane-marks" aria-hidden="true"></div>
+  </section>
+  <section class="auth-form"><div class="box">
+    {% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+    <h2>Реєстрація клієнта</h2>
+    <form method="post" class="stack">
+      {{ csrf() }}
+      <div><label>Компанія</label><input name="company" placeholder="ТОВ «Назва»" value="{{ request.form.company or '' }}"></div>
+      <div><label>Контактна особа *</label><input name="full_name" required placeholder="Прізвище Ім’я По батькові" value="{{ request.form.full_name or '' }}"></div>
+      <div><label>E-mail *</label><input name="email" type="email" required autocomplete="username" value="{{ request.form.email or '' }}"></div>
+      <div><label>Телефон</label><input name="phone" placeholder="+380 67 123 45 67" pattern="\+380 \d{2} \d{3} \d{2} \d{2}" value="{{ request.form.phone or '' }}"></div>
+      <div class="fields" style="grid-template-columns:1fr 1fr">
+        <div><label>Пароль *</label><input name="password" type="password" required minlength="8" autocomplete="new-password"></div>
+        <div><label>Ще раз *</label><input name="password2" type="password" required minlength="8" autocomplete="new-password"></div>
+      </div>
+      <button class="btn" style="justify-content:center">Створити обліковий запис</button>
+    </form>
+    <p class="muted small"><a href="{{ url_for('login') }}">У мене вже є обліковий запис</a></p>
+  </div></section>
+</div>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% from "macros.html" import plate, csrf with context %}
+{% block title %}Вхід{% endblock %}
+{% block auth %}
+<div class="auth">
+  <section class="auth-art">
+    <div class="brand-name" style="color:#fff">ВантажЛогістик</div>
+    <div>
+      <h1>Кожен вантаж — на свою машину</h1>
+      <p>Заявки, автопарк і водії в одній системі. Підбір транспорту перевіряє вагу, габарити, кузов, температуру, обладнання і час у дорозі ще до того, як диспетчер натисне «Призначити».</p>
+    </div>
+    <div class="plates">{{ plate('АА4521КТ', 'lg') }} {{ plate('ВС7730НО', 'lg') }}</div>
+    <div class="lane-marks" aria-hidden="true"></div>
+  </section>
+  <section class="auth-form">
+    <div class="box">
+      {% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+      <h2>Вхід</h2>
+      <form method="post" class="stack">
+        {{ csrf() }}
+        <div><label for="email">E-mail</label><input id="email" name="email" type="email" required autofocus autocomplete="username" value="{{ request.form.email or '' }}"></div>
+        <div><label for="password">Пароль</label><input id="password" name="password" type="password" required autocomplete="current-password"></div>
+        <button class="btn" style="justify-content:center">Увійти</button>
+      </form>
+      <p class="muted small">Немає облікового запису? <a href="{{ url_for('register') }}">Зареєструвати компанію</a></p>
+      <div class="demo">Демо-доступ, пароль <b>demo123</b>:<br>
+        <button type="button" data-demo="dispatcher@freight.ua">диспетчер</button>,
+        <button type="button" data-demo="admin@freight.ua">адміністратор</button>,
+        <button type="button" data-demo="client@freight.ua">клієнт «Молочний край»</button></div>
+    </div>
+  </section>
+</div>
+{% endblock %}

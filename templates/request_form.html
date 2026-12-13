@@ -1,0 +1,77 @@
+{% extends "base.html" %}{% from "macros.html" import sel, csrf with context %}
+{% block title %}{{ 'Нова заявка' if mode == 'new' else 'Редагування ' ~ r.request_number }}{% endblock %}
+{% macro cargo_row(i, c) %}
+<div class="cargo-row">
+  <input type="hidden" name="cargo_idx" value="{{ i }}">
+  <button type="button" class="btn danger sm rm">Прибрати</button>
+  <div class="fields">
+    <div><label>Тип вантажу *</label>
+      <select name="cargo_type_id_{{ i }}" required>
+      {% for t in cargo_types %}<option value="{{ t.id }}" data-temp="{{ 1 if t.requires_temp_control else 0 }}" data-adr="{{ 1 if t.is_hazardous else 0 }}"
+        {{ 'selected' if (c.cargo_type_id|string) == (t.id|string) }}>{{ t.name }}</option>{% endfor %}
+      </select></div>
+    <div class="w2"><label>Що веземо *</label><input name="description_{{ i }}" required value="{{ c.description or '' }}" placeholder="Напр.: молочна продукція на європалетах"></div>
+    <div><label>Місць *</label><input type="number" min="1" max="10000" name="quantity_{{ i }}" required value="{{ c.quantity or 1 }}"></div>
+    <div><label>Вага одного місця, кг *</label><input type="number" step="0.1" min="0.1" name="unit_weight_kg_{{ i }}" required value="{{ c.unit_weight_kg or '' }}"></div>
+    <div><label>Довжина, м *</label><input type="number" step="0.01" min="0.01" name="length_m_{{ i }}" required value="{{ c.length_m or '1.2' }}"></div>
+    <div><label>Ширина, м *</label><input type="number" step="0.01" min="0.01" name="width_m_{{ i }}" required value="{{ c.width_m or '0.8' }}"></div>
+    <div><label>Висота, м *</label><input type="number" step="0.01" min="0.01" name="height_m_{{ i }}" required value="{{ c.height_m or '' }}"></div>
+    <div class="temp-fields w2"><label>Температура, °C (від і до)</label>
+      <div class="row" style="flex-wrap:nowrap"><input type="number" step="0.5" name="temp_min_c_{{ i }}" value="{{ c.temp_min_c if c.temp_min_c is not none else '' }}" placeholder="від">
+      <input type="number" step="0.5" name="temp_max_c_{{ i }}" value="{{ c.temp_max_c if c.temp_max_c is not none else '' }}" placeholder="до"></div></div>
+    <div class="adr-field"><label>Клас небезпеки ADR</label><select name="adr_class_{{ i }}"><option value="">—</option>
+      {% for k in ['1','2','3','4.1','4.2','4.3','5.1','5.2','6.1','6.2','7','8','9'] %}<option {{ 'selected' if c.adr_class == k }}>{{ k }}</option>{% endfor %}</select></div>
+    <div class="wall row" style="gap:20px">
+      <label class="check"><input type="checkbox" name="is_fragile_{{ i }}" {{ 'checked' if c.is_fragile }}> Крихкий</label>
+      <label class="check"><input type="checkbox" name="is_stackable_{{ i }}" {{ 'checked' if c.is_stackable is not defined or c.is_stackable }}> Можна ставити одне на одне</label>
+      <span class="layers-field row" style="gap:8px"><span class="small muted">ярусів не більше</span>
+        <input type="number" min="1" max="6" name="max_stack_layers_{{ i }}" value="{{ c.max_stack_layers or 2 }}" style="width:70px"></span>
+    </div>
+  </div>
+</div>
+{% endmacro %}
+{% block content %}
+<div class="page-head"><div><h1>{{ 'Нова заявка' if mode == 'new' else 'Заявка ' ~ r.request_number }}</h1>
+  <p>Вкажіть маршрут, час і вантаж — система сама підбере придатний транспорт.</p></div></div>
+<form method="post" class="stack" style="max-width:1100px">
+  {{ csrf() }}
+  <section class="panel panel-pad stack">
+    <h2>Маршрут</h2>
+    <div class="fields">
+      {% if is_staff() %}<div class="w2"><label for="client_id">Клієнт *</label>
+        <select id="client_id" name="client_id" required><option value="">Оберіть клієнта</option>
+        {% for c in clients %}<option value="{{ c.id }}" {{ 'selected' if (r.client_id|string) == (c.id|string) }}>{{ c.company or c.full_name }}{{ ', ' ~ c.full_name if c.company }}</option>{% endfor %}</select></div>{% endif %}
+      <div class="w2 saved-wrap"><label for="saved_route">Типовий маршрут</label>
+        <select id="saved_route" name="saved_route" data-client="{{ g.user.id }}"></select></div>
+      <div><label for="origin_city_id">Звідки *</label>{{ sel('origin_city_id', cities, r.origin_city_id, empty='Місто') }}</div>
+      <div class="w2"><label for="oa">Адреса завантаження *</label><input id="oa" name="origin_address" required value="{{ r.origin_address or '' }}" placeholder="вул. Складська, 4"></div>
+      <div><label for="dest_city_id">Куди *</label>{{ sel('dest_city_id', cities, r.dest_city_id, empty='Місто') }}</div>
+      <div class="w2"><label for="da">Адреса розвантаження *</label><input id="da" name="dest_address" required value="{{ r.dest_address or '' }}"></div>
+      <div><label for="km">Відстань, км *</label><input id="km" type="number" step="0.1" min="1" name="distance_km" required value="{{ r.distance_km or '' }}"></div>
+    </div>
+  </section>
+  <section class="panel panel-pad stack">
+    <h2>Час і умови</h2>
+    <div class="fields">
+      <div><label for="pa">Подача під завантаження *</label><input id="pa" type="datetime-local" name="pickup_at" required value="{{ r.pickup_at or '' }}"></div>
+      <div><label for="db">Доставити до *</label><input id="db" type="datetime-local" name="deliver_by" required value="{{ r.deliver_by or '' }}"></div>
+      <div class="wall"><label>Потрібне обладнання</label>
+        <div class="chips">{% for e in equipment %}<label class="chip-check" title="{{ e.description }}"><input type="checkbox" name="equipment" value="{{ e.id }}" {{ 'checked' if e.id in req_eq }}><span>{{ e.name }}</span></label>{% endfor %}</div></div>
+      <div class="wall"><label for="sc">Інші побажання</label><textarea id="sc" name="special_conditions" rows="2" placeholder="Напр.: розвантаження з 8:00 до 17:00, попередній дзвінок">{{ r.special_conditions or '' }}</textarea></div>
+    </div>
+  </section>
+  <section class="panel panel-pad stack">
+    <div class="row" style="justify-content:space-between"><h2>Вантаж</h2><button type="button" id="add-cargo" class="btn ghost sm">Додати позицію</button></div>
+    <div id="cargo-list" class="stack">{% for c in cargos %}{{ cargo_row(loop.index0, c) }}{% endfor %}</div>
+  </section>
+  <div class="row">
+    {% if mode == 'new' %}<button class="btn go" name="submit_now" value="1">Створити і подати диспетчеру</button>
+    <button class="btn ghost">Зберегти чернетку</button>
+    {% else %}<button class="btn">Зберегти зміни</button>{% endif %}
+    <a class="btn ghost" href="{{ url_for('request_detail', rid=r.id) if mode == 'edit' else url_for('requests_list') }}">Скасувати</a>
+  </div>
+</form>
+<script type="text/template" id="cargo-template">{{ cargo_row('__i__', {}) }}</script>
+<script type="application/json" id="distances">{{ distances|tojson }}</script>
+<script type="application/json" id="routes">{{ routes_json|tojson }}</script>
+{% endblock %}

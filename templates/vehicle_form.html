@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% from "macros.html" import csrf with context %}
+{% block title %}{{ 'Редагування ТЗ' if vid else 'Новий ТЗ' }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ 'Редагування ' ~ v.plate_number if vid else 'Новий транспортний засіб' }}</h1></div>
+<form method="post" class="panel panel-pad stack" style="max-width:980px">{{ csrf() }}
+  <div class="fields">
+    <div><label>Держномер *</label><input name="plate_number" required maxlength="10" placeholder="АА1234ВВ" value="{{ v.plate_number or '' }}"></div>
+    <div class="w2"><label>Тип ТЗ *</label><select name="vehicle_type_id" required>
+      {% for t in types %}<option value="{{ t.id }}" {{ 'selected' if (v.vehicle_type_id|string) == (t.id|string) }}>{{ t.body_name }}: {{ t.name }}</option>{% endfor %}</select></div>
+    <div><label>Марка і модель *</label><input name="brand_model" required value="{{ v.brand_model or '' }}"></div>
+    <div><label>Рік випуску *</label><input type="number" name="manufacture_year" min="1990" max="2100" required value="{{ v.manufacture_year or '' }}"></div>
+    <div><label>VIN</label><input name="vin" maxlength="17" value="{{ v.vin or '' }}"></div>
+    <div><label>Місто базування *</label><select name="base_city_id" required>{% for c in cities %}<option value="{{ c.id }}" {{ 'selected' if (v.base_city_id|string) == (c.id|string) }}>{{ c.name }}</option>{% endfor %}</select></div>
+    <div><label>Пробіг, км</label><input type="number" min="0" name="mileage_km" value="{{ v.mileage_km or 0 }}"></div>
+    <div><label>Стан</label><select name="status">{% for k, n in VEHICLE_STATUS.items() %}<option value="{{ k }}" {{ 'selected' if (v.status or 'active') == k }}>{{ n }}</option>{% endfor %}</select></div>
+    <div class="wall"><label>Обладнання</label><div class="chips">{% for e in equipment %}<label class="chip-check" title="{{ e.description }}"><input type="checkbox" name="equipment" value="{{ e.id }}" {{ 'checked' if e.id in eq_ids }}><span>{{ e.name }}</span></label>{% endfor %}</div></div>
+    <div class="wall"><label>Примітки</label><textarea name="notes" rows="2">{{ v.notes or '' }}</textarea></div>
+  </div>
+  <div class="row"><button class="btn">Зберегти</button><a class="btn ghost" href="{{ url_for('vehicle_detail', vid=vid) if vid else url_for('vehicles_list') }}">Скасувати</a></div>
+</form>
+{% endblock %}
